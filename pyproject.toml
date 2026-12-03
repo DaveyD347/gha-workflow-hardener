@@ -1,0 +1,51 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gha-workflow-hardener"
+version = "1.0.0"
+description = "Find and fix security problems in GitHub Actions workflows: unpinned actions, pwn requests, script injection and over-broad token permissions"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = ["PyYAML>=6.0"]
+keywords = ["github-actions", "ci-cd", "supply-chain", "security", "static-analysis", "sarif", "devsecops"]
+authors = [{ name = "Dave Alexis" }]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Topic :: Security",
+  "Topic :: Software Development :: Quality Assurance",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7", "ruff>=0.5"]
+
+[project.scripts]
+gha-harden = "gha_hardener.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/DaveyD347/gha-workflow-hardener"
+Issues = "https://github.com/DaveyD347/gha-workflow-hardener/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E501"]  # inline workflow snippets
+
+[tool.ruff.lint.isort]
+known-first-party = ["gha_hardener", "conftest"]

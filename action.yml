@@ -1,0 +1,143 @@
+name: "GitHub Actions Workflow Hardener"
+description: "Scan workflows for unpinned actions, pwn requests, script injection and over-broad token permissions. Annotates PRs and uploads SARIF."
+author: "DaveyD347"
+branding:
+  icon: "shield"
+  color: "green"
+
+inputs:
+  path:
+    description: "Directories or workflow files to scan, one per line or comma-separated."
+    required: false
+    default: "."
+  fail-on:
+    description: "Fail the step when a finding is at or above this severity: low, medium, high, critical, or none."
+    required: false
+    default: "high"
+  skip-rules:
+    description: "Comma-separated rule IDs to skip, e.g. GHA-CRED-001,GHA-PIN-002."
+    required: false
+    default: ""
+  rules:
+    description: "Comma-separated rule IDs to run. Empty runs every rule."
+    required: false
+    default: ""
+  exclude:
+    description: "Comma-separated glob patterns or directory names to skip, e.g. examples,testdata."
+    required: false
+    default: ""
+  config:
+    description: "Path to a gha-harden TOML config. Defaults to .gha-harden.toml in the working directory if present."
+    required: false
+    default: ""
+  sarif-file:
+    description: "Where to write SARIF results."
+    required: false
+    default: "gha-harden-results.sarif"
+  upload-sarif:
+    description: "Upload SARIF to GitHub code scanning (needs `security-events: write`)."
+    required: false
+    default: "false"
+  python-version:
+    description: "Python used to run the scanner (3.11+). Empty uses the runner's python3."
+    required: false
+    default: ""
+
+outputs:
+  findings:
+    description: "Number of unsuppressed findings."
+    value: ${{ steps.scan.outputs.findings }}
+  critical:
+    description: "Number of critical findings."
+    value: ${{ steps.scan.outputs.critical }}
+  high:
+    description: "Number of high findings."
+    value: ${{ steps.scan.outputs.high }}
+  medium:
+    description: "Number of medium findings."
+    value: ${{ steps.scan.outputs.medium }}
+  low:
+    description: "Number of low findings."
+    value: ${{ steps.scan.outputs.low }}
+  sarif-file:
+    description: "Path of the SARIF file."
+    value: ${{ inputs.sarif-file }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Python
+      if: inputs.python-version != ''
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install gha-harden
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        python3 -m venv "$RUNNER_TEMP/gha-harden-venv"
+        if [ -x "$RUNNER_TEMP/gha-harden-venv/Scripts/python.exe" ]; then
+          bin="$RUNNER_TEMP/gha-harden-venv/Scripts"
+        else
+          bin="$RUNNER_TEMP/gha-harden-venv/bin"
+        fi
+        "$bin/python" -m pip install --quiet --disable-pip-version-check "$ACTION_PATH"
+        echo "GHA_HARDEN_BIN=$bin" >> "$GITHUB_ENV"
+
+    - name: Scan workflows
+      id: scan
+      shell: bash
+      env:
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_SKIP: ${{ inputs.skip-rules }}
+        INPUT_RULES: ${{ inputs.rules }}
+        INPUT_EXCLUDE: ${{ inputs.exclude }}
+        INPUT_CONFIG: ${{ inputs.config }}
+        INPUT_SARIF: ${{ inputs.sarif-file }}
+      run: |
+        # Inputs arrive through env vars, never interpolated into the script,
+        # so a malicious path or rule list cannot inject shell commands.
+        args=(scan --github --no-color --fail-on "$INPUT_FAIL_ON")
+        [ -n "$INPUT_SKIP" ]   && args+=(--skip "$INPUT_SKIP")
+        [ -n "$INPUT_RULES" ]  && args+=(--only "$INPUT_RULES")
+        [ -n "$INPUT_CONFIG" ] && args+=(--config "$INPUT_CONFIG")
+        [ -n "$INPUT_SARIF" ]  && args+=(--sarif-file "$INPUT_SARIF")
+
+        split() { printf '%s\n' "$1" | tr ',' '\n' | while IFS= read -r item; do
+          item="$(echo "$item" | xargs)"; [ -n "$item" ] && printf '%s\n' "$item"; done; }
+        while IFS= read -r x; do args+=(--exclude "$x"); done < <(split "$INPUT_EXCLUDE")
+        paths=()
+        while IFS= read -r x; do paths+=("$x"); done < <(split "$INPUT_PATH")
+        [ ${#paths[@]} -eq 0 ] && paths=(.)
+
+        set +e
+        "$GHA_HARDEN_BIN/gha-harden" "${args[@]}" -- "${paths[@]}"
+        code=$?
+        set -e
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+        # Fail later, after the SARIF upload, so results still reach the Security tab.
+        if [ "$code" -eq 2 ]; then
+          echo "::error title=gha-harden::scan error (see log above)"
+        fi
+
+    - name: Upload SARIF to code scanning
+      if: always() && inputs.upload-sarif == 'true' && inputs.sarif-file != ''
+      uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      with:
+        sarif_file: ${{ inputs.sarif-file }}
+        category: gha-harden
+
+    - name: Enforce severity threshold
+      if: always() && steps.scan.outputs.exit-code != '0'
+      shell: bash
+      env:
+        CODE: ${{ steps.scan.outputs.exit-code }}
+        FAIL_ON: ${{ inputs.fail-on }}
+      run: |
+        if [ "$CODE" = "1" ]; then
+          echo "::error title=gha-harden::findings at or above '$FAIL_ON' severity"
+        fi
+        exit 1

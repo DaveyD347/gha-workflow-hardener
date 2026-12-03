@@ -1,0 +1,26 @@
+# Builds fork pull requests with no secrets and a read-only token.
+# Deploying the preview belongs in a separate, reviewed workflow.
+name: PR preview
+
+on:
+  pull_request:
+    types: [opened, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build preview
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          echo "Building preview for: ${PR_TITLE}"
+          npm ci
+          npm run build

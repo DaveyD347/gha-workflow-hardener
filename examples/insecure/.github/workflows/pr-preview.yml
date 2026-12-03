@@ -1,0 +1,31 @@
+# A "pwn request": builds fork code with a write token and secrets.
+name: PR preview
+
+on:
+  pull_request_target:
+    types: [opened, synchronize]
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Build preview
+        run: |
+          npm ci
+          npm run build
+
+      - name: Comment on PR
+        run: |
+          echo "Preview for: ${{ github.event.pull_request.title }}"
+          gh pr comment ${{ github.event.pull_request.number }} --body "Preview ready"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Deploy
+        uses: amondnet/vercel-action@v25
+        with:
+          vercel-token: ${{ secrets.VERCEL_TOKEN }}

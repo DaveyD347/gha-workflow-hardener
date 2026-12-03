@@ -1,0 +1,130 @@
+--- a/examples/insecure/.github/workflows/ci.yml
++++ b/examples/insecure/.github/workflows/ci.yml
+@@ -17,12 +17,16 @@
+       postgres:
+         image: postgres:16
+     steps:
+-      - uses: actions/checkout@v4
+-      - uses: actions/setup-node@main
++      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
++        with:
++          persist-credentials: false
++      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # main
+       - name: Test
+         run: |
+-          echo "Testing branch ${{ github.head_ref }}"
++          echo "Testing branch ${HEAD_REF}"
+           npm test
++        env:
++          HEAD_REF: ${{ github.head_ref }}
+       - uses: docker://ghcr.io/example/linter:latest
+ 
+   release:
+@@ -35,5 +39,7 @@
+     env:
+       NPM_TOKEN: npm_aB3dE5fG7hI9jK1lM3nO5pQ7rS9tU1vW3xY5
+     steps:
+-      - uses: actions/checkout@v4
++      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
++        with:
++          persist-credentials: false
+       - run: echo '${{ toJSON(secrets) }}' > /dev/null
+--- a/examples/insecure/.github/workflows/deploy-preview.yml
++++ b/examples/insecure/.github/workflows/deploy-preview.yml
+@@ -5,15 +5,20 @@
+     workflows: [CI]
+     types: [completed]
+ 
++permissions:
++  contents: read
++
+ jobs:
+   deploy:
+     runs-on: ubuntu-latest
+     steps:
+-      - uses: dawidd6/action-download-artifact@v6
++      - uses: dawidd6/action-download-artifact@bf251b5aa9c2f7eeb574a96ee720e24f801b7c11 # v6
+         with:
+           run_id: ${{ github.event.workflow_run.id }}
+           name: site
+       - name: Publish
+         run: |
+-          echo "Deploying ${{ github.event.workflow_run.head_branch }}"
++          echo "Deploying ${WORKFLOW_RUN_HEAD_BRANCH}"
+           ./deploy.sh
++        env:
++          WORKFLOW_RUN_HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+--- a/examples/insecure/.github/workflows/pr-preview.yml
++++ b/examples/insecure/.github/workflows/pr-preview.yml
+@@ -5,13 +5,17 @@
+   pull_request_target:
+     types: [opened, synchronize]
+ 
++permissions:
++  contents: read
++
+ jobs:
+   preview:
+     runs-on: ubuntu-latest
+     steps:
+-      - uses: actions/checkout@v4
++      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+         with:
+           ref: ${{ github.event.pull_request.head.sha }}
++          persist-credentials: false
+ 
+       - name: Build preview
+         run: |
+@@ -20,12 +24,13 @@
+ 
+       - name: Comment on PR
+         run: |
+-          echo "Preview for: ${{ github.event.pull_request.title }}"
++          echo "Preview for: ${PR_TITLE}"
+           gh pr comment ${{ github.event.pull_request.number }} --body "Preview ready"
+         env:
+           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
++          PR_TITLE: ${{ github.event.pull_request.title }}
+ 
+       - name: Deploy
+-        uses: amondnet/vercel-action@v25
++        uses: amondnet/vercel-action@16e87c0a08142b0d0d33b76aeaf20823c381b9b9 # v25
+         with:
+           vercel-token: ${{ secrets.VERCEL_TOKEN }}
+--- a/examples/insecure/.github/workflows/release.yml
++++ b/examples/insecure/.github/workflows/release.yml
+@@ -19,5 +19,7 @@
+       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+       - name: Tag
+         run: |
+-          git tag "v${{ inputs.version }}"
+-          git push origin "v${{ inputs.version }}"
++          git tag "v${INPUT_VERSION}"
++          git push origin "v${INPUT_VERSION}"
++        env:
++          INPUT_VERSION: ${{ inputs.version }}
+--- a/examples/insecure/.github/workflows/triage.yml
++++ b/examples/insecure/.github/workflows/triage.yml
+@@ -13,15 +13,19 @@
+     runs-on: ubuntu-latest
+     steps:
+       - name: Log the issue
+-        run: echo 'Triage ${{ github.event.issue.title }}'
++        run: echo 'Triage '"${ISSUE_TITLE}"
++        env:
++          ISSUE_TITLE: ${{ github.event.issue.title }}
+ 
+-      - uses: actions/github-script@v7
++      - uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+         with:
+           script: |
+-            const body = "${{ github.event.comment.body }}";
++            const body = process.env.COMMENT_BODY;
+             if (body.includes("/label")) {
+               await github.rest.issues.addLabels({ ...context.repo, issue_number: context.issue.number, labels: ["triage"] });
+             }
++        env:
++          COMMENT_BODY: ${{ github.event.comment.body }}
+ 
+       - name: Notify
+         env:

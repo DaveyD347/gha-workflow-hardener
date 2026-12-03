@@ -1,0 +1,111 @@
+examples/insecure/.github/workflows/ci.yml
+     8  HIGH     GHA-PERM-003 Write permissions granted at workflow level
+        workflow
+        `contents: write`, `id-token: write` applies to 3 job(s) that do not set their own permissions.
+    14  MEDIUM   GHA-RUN-001  Self-hosted runner reachable from pull requests
+        jobs.test
+        Job `test` runs `pull_request` builds on a self-hosted runner.
+    15  LOW      GHA-PIN-002  Container image not pinned by digest
+        jobs.test
+        Job container image `node:22` is not pinned by digest.
+    18  LOW      GHA-PIN-002  Container image not pinned by digest
+        jobs.test
+        Service `postgres` image `postgres:16` is not pinned by digest.
+    20  MEDIUM   GHA-PIN-001  Action not pinned to a commit SHA [fixable]
+        jobs.test › step 1 (actions/checkout)
+        GitHub-owned action `actions/checkout` is referenced by mutable ref `v4`.
+    20  LOW      GHA-CRED-001 actions/checkout persists the token to disk [fixable]
+        jobs.test › step 1 (actions/checkout)
+        Checkout leaves the GITHUB_TOKEN in `.git/config` for later steps.
+    21  HIGH     GHA-PIN-001  Action not pinned to a commit SHA [fixable]
+        jobs.test › step 2 (actions/setup-node)
+        Action `actions/setup-node` follows branch `main`, so every push to it runs in your workflow.
+    24  HIGH     GHA-INJ-001  Untrusted input expanded into a shell script [fixable]
+        jobs.test › step "Test"
+        `${{ github.head_ref }}` is expanded into the `run` script.
+    26  MEDIUM   GHA-PIN-002  Container image not pinned by digest
+        jobs.test › step 4 (docker://ghcr.io/example/linter:latest)
+        Docker action `ghcr.io/example/linter:latest` is not pinned by digest.
+    30  HIGH     GHA-PIN-001  Action not pinned to a commit SHA [fixable]
+        jobs.release
+        Third-party reusable workflow `example-org/shared-workflows/.github/workflows/release.yml` is referenced by mutable ref `v2`.
+    31  MEDIUM   GHA-SEC-001  Reusable workflow inherits every secret
+        jobs.release
+        Job `release` passes every secret to `example-org/shared-workflows/.github/workflows/release.yml@v2`.
+    36  CRITICAL GHA-SEC-002  Hardcoded credential in workflow
+        workflow
+        Looks like a npm token (`npm_aB3d…`).
+    38  MEDIUM   GHA-PIN-001  Action not pinned to a commit SHA [fixable]
+        jobs.publish › step 1 (actions/checkout)
+        GitHub-owned action `actions/checkout` is referenced by mutable ref `v4`.
+    38  LOW      GHA-CRED-001 actions/checkout persists the token to disk [fixable]
+        jobs.publish › step 1 (actions/checkout)
+        Checkout leaves the GITHUB_TOKEN in `.git/config` for later steps.
+    39  HIGH     GHA-SEC-003  All secrets serialized with toJSON(secrets)
+        workflow
+        `${{ toJSON(secrets) }}` exposes every secret at once.
+
+examples/insecure/.github/workflows/deploy-preview.yml
+     8  HIGH     GHA-PERM-001 No explicit GITHUB_TOKEN permissions [fixable]
+        workflow
+        Job(s) `deploy` run with the default token permissions. It runs on `workflow_run`, where the token is write-capable.
+    12  HIGH     GHA-ART-001  workflow_run consumes artifacts from an untrusted run
+        jobs.deploy › step 1 (dawidd6/action-download-artifact)
+        Downloads artifacts from the triggering run with `dawidd6/action-download-artifact`.
+    12  HIGH     GHA-PIN-001  Action not pinned to a commit SHA [fixable]
+        jobs.deploy › step 1 (dawidd6/action-download-artifact)
+        Third-party action `dawidd6/action-download-artifact` is referenced by mutable ref `v6`.
+    18  CRITICAL GHA-INJ-001  Untrusted input expanded into a shell script [fixable]
+        jobs.deploy › step "Publish"
+        `${{ github.event.workflow_run.head_branch }}` is expanded into the `run` script. The workflow runs on `workflow_run`, so anyone who can open an issue or PR controls this value.
+
+examples/insecure/.github/workflows/pr-preview.yml
+     8  HIGH     GHA-PERM-001 No explicit GITHUB_TOKEN permissions [fixable]
+        workflow
+        Job(s) `preview` run with the default token permissions. It runs on `pull_request_target`, where the token is write-capable.
+    12  MEDIUM   GHA-PIN-001  Action not pinned to a commit SHA [fixable]
+        jobs.preview › step 1 (actions/checkout)
+        GitHub-owned action `actions/checkout` is referenced by mutable ref `v4`.
+    12  LOW      GHA-CRED-001 actions/checkout persists the token to disk [fixable]
+        jobs.preview › step 1 (actions/checkout)
+        Checkout leaves the GITHUB_TOKEN in `.git/config` for later steps.
+    14  CRITICAL GHA-PRT-001  Privileged workflow checks out pull request code
+        jobs.preview › step 1 (actions/checkout)
+        `pull_request_target` workflow checks out `${{ github.event.pull_request.head.sha }}` and 3 more step(s) run after it, giving fork code the base repository's token and secrets.
+    23  CRITICAL GHA-INJ-001  Untrusted input expanded into a shell script [fixable]
+        jobs.preview › step "Comment on PR"
+        `${{ github.event.pull_request.title }}` is expanded into the `run` script. The workflow runs on `pull_request_target`, so anyone who can open an issue or PR controls this value.
+    29  HIGH     GHA-PIN-001  Action not pinned to a commit SHA [fixable]
+        jobs.preview › step "Deploy"
+        Third-party action `amondnet/vercel-action` is referenced by mutable ref `v25`.
+
+examples/insecure/.github/workflows/release.yml
+    22  LOW      GHA-INJ-003  Workflow input expanded into code [fixable]
+        jobs.release › step "Tag"
+        `${{ inputs.version }}` is expanded into the `run` code.
+    23  LOW      GHA-INJ-003  Workflow input expanded into code [fixable]
+        jobs.release › step "Tag"
+        `${{ inputs.version }}` is expanded into the `run` code.
+
+examples/insecure/.github/workflows/triage.yml
+     9  HIGH     GHA-PERM-002 GITHUB_TOKEN granted write-all
+        workflow
+        The workflow grants `write-all` to every job.
+    16  CRITICAL GHA-INJ-001  Untrusted input expanded into a shell script [fixable]
+        jobs.label › step "Log the issue"
+        `${{ github.event.issue.title }}` is expanded into the `run` script. The workflow runs on `issues`, so anyone who can open an issue or PR controls this value.
+    18  MEDIUM   GHA-PIN-001  Action not pinned to a commit SHA [fixable]
+        jobs.label › step 2 (actions/github-script)
+        GitHub-owned action `actions/github-script` is referenced by mutable ref `v7`.
+    21  CRITICAL GHA-INJ-002  Untrusted input expanded into github-script code [fixable]
+        jobs.label › step 2 (actions/github-script)
+        `${{ github.event.comment.body }}` is expanded into github-script code. The workflow runs on `issues`, so anyone who can open an issue or PR controls this value.
+    28  HIGH     GHA-ENV-001  Insecure workflow commands re-enabled
+        jobs.label › step "Notify"
+        `ACTIONS_ALLOW_UNSECURE_COMMANDS` is enabled.
+    29  LOW      GHA-RUN-002  Remote script piped straight into a shell
+        jobs.label › step "Notify"
+        Downloads a script and pipes it into a shell.
+
+33 findings (6 critical, 12 high, 7 medium, 8 low) in 5 files
+20 have automatic fixes: run `gha-harden fix` to preview them.

@@ -1,0 +1,32 @@
+# The insecure triage example after hardening.
+name: Issue triage
+
+on:
+  issues:
+    types: [opened]
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write # the only scope this job needs
+    steps:
+      - name: Log the issue
+        env:
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+        run: echo "Triage ${ISSUE_TITLE}"
+
+      - uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7.0.1
+        env:
+          COMMENT_BODY: ${{ github.event.comment.body }}
+        with:
+          script: |
+            const body = process.env.COMMENT_BODY || "";
+            if (body.includes("/label")) {
+              await github.rest.issues.addLabels({ ...context.repo, issue_number: context.issue.number, labels: ["triage"] });
+            }

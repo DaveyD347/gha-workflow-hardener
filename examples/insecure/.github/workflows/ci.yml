@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  test:
+    runs-on: [self-hosted, linux]
+    container: node:22
+    services:
+      postgres:
+        image: postgres:16
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@main
+      - name: Test
+        run: |
+          echo "Testing branch ${{ github.head_ref }}"
+          npm test
+      - uses: docker://ghcr.io/example/linter:latest
+
+  release:
+    needs: test
+    uses: example-org/shared-workflows/.github/workflows/release.yml@v2
+    secrets: inherit
+
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      NPM_TOKEN: npm_aB3dE5fG7hI9jK1lM3nO5pQ7rS9tU1vW3xY5
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo '${{ toJSON(secrets) }}' > /dev/null

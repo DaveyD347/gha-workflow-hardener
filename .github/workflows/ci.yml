@@ -1,0 +1,136 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Tests (Python ${{ matrix.python }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python: ["3.11", "3.12", "3.13", "3.14"]
+        include:
+          - os: windows-latest
+            python: "3.13"
+          - os: macos-latest
+            python: "3.13"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -e ".[dev]"
+      - run: pytest -q
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: pip install ruff
+      - run: ruff check .
+      - run: ruff format --check .
+
+  self-scan:
+    name: Scan this repository's own workflows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: scan
+        uses: ./
+        with:
+          fail-on: low
+      - name: Expect zero findings
+        env:
+          FINDINGS: ${{ steps.scan.outputs.findings }}
+        run: test "$FINDINGS" = "0"
+
+  action-hardened:
+    name: Action passes on hardened workflows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: scan
+        uses: ./
+        with:
+          path: examples/hardened
+          config: /dev/null
+          fail-on: low
+      - name: Expect zero findings
+        env:
+          FINDINGS: ${{ steps.scan.outputs.findings }}
+        run: test "$FINDINGS" = "0"
+
+  action-insecure:
+    name: Action catches insecure workflows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: scan
+        uses: ./
+        with:
+          path: examples/insecure
+          config: /dev/null
+          fail-on: none
+      - name: Expect critical findings
+        env:
+          CRITICAL: ${{ steps.scan.outputs.critical }}
+          TOTAL: ${{ steps.scan.outputs.findings }}
+        run: |
+          echo "critical=$CRITICAL total=$TOTAL"
+          test "$CRITICAL" -ge 5
+          test "$TOTAL" -ge 30
+          grep -q '"ruleId": "GHA-PRT-001"' gha-harden-results.sarif
+          grep -q '"uri": "examples/insecure/.github/workflows/pr-preview.yml"' gha-harden-results.sarif
+
+      - id: gate
+        name: Gate fails on critical findings
+        continue-on-error: true
+        uses: ./
+        with:
+          path: examples/insecure
+          config: /dev/null
+          fail-on: critical
+      - name: Expect the gate to have failed
+        env:
+          OUTCOME: ${{ steps.gate.outcome }}
+        run: test "$OUTCOME" = "failure"
+
+  fix-roundtrip:
+    name: Autofix output scans clean for fixable rules
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: pip install .
+      - name: Fix a copy of the insecure examples (resolves SHAs with git ls-remote)
+        run: |
+          cp -r examples/insecure "$RUNNER_TEMP/fixme"
+          gha-harden fix --write --no-config "$RUNNER_TEMP/fixme"
+          gha-harden scan --no-config --fail-on none "$RUNNER_TEMP/fixme"
+          gha-harden scan --no-config --fail-on low --only GHA-INJ-001,GHA-INJ-002,GHA-INJ-003,GHA-PERM-001,GHA-CRED-001 "$RUNNER_TEMP/fixme"

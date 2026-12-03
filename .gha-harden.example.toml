@@ -1,0 +1,21 @@
+# Copy to .gha-harden.toml in the repository root.
+
+# Exit 1 when a finding at or above this severity remains: low, medium, high,
+# critical or none. The --fail-on flag overrides it.
+fail-on = "high"
+
+# Rules to skip everywhere, or to run exclusively.
+skip = ["GHA-PIN-002"]
+# only = ["GHA-INJ-001", "GHA-PRT-001"]
+
+# Paths (globs or directory names) that are never scanned.
+exclude = ["testdata", "third_party/**"]
+
+# Override the default severity of a rule.
+[severity]
+"GHA-CRED-001" = "medium"
+
+# Actions you trust enough to reference by tag (fnmatch patterns on
+# owner/repo[/path], lowercase). Everything else must be pinned to a SHA.
+[pinning]
+allow = ["my-org/*"]

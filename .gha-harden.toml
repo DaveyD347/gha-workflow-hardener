@@ -1,0 +1,4 @@
+# Config for scanning this repository itself (gha-harden reads it from the
+# current directory). The examples are deliberately insecure.
+exclude = ["examples", "tests"]
+fail-on = "low"

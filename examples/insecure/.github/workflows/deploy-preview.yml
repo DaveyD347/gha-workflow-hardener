@@ -1,0 +1,19 @@
+name: Deploy preview
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: dawidd6/action-download-artifact@v6
+        with:
+          run_id: ${{ github.event.workflow_run.id }}
+          name: site
+      - name: Publish
+        run: |
+          echo "Deploying ${{ github.event.workflow_run.head_branch }}"
+          ./deploy.sh
